@@ -8,6 +8,7 @@
 """
 import socket
 import threading
+import time
 import uuid
 
 from .intervals import IntervalSet
@@ -69,8 +70,12 @@ def _plan_segments(unacked_ranges, chunk_size: int, next_seq: int):
     return segments, seq
 
 
-def run_transfer(state: TransferState, data: bytes, relay_addr, timeout_s: float):
-    """阻塞式传输循环，在后台线程中运行；结果写回 state。"""
+def run_transfer(state: TransferState, data: bytes, relay_addr, timeout_s: float,
+                 pacing_s: float = 0.0):
+    """阻塞式传输循环，在后台线程中运行；结果写回 state。
+
+    pacing_s > 0 时每段之间停顿，便于演示"整块传完前即可读到首段"。
+    """
     total = len(data)
     tile_uuid = uuid.UUID(state.tile_id)
     acked = IntervalSet()
@@ -92,6 +97,8 @@ def run_transfer(state: TransferState, data: bytes, relay_addr, timeout_s: float
                 idx += 1
                 consecutive_timeouts = 0
                 continue
+            if pacing_s > 0:
+                time.sleep(pacing_s)
             sock.send(pack_data(tile_uuid, off, total, seq, data[off:off + ln]))
             state.incr("datagrams_sent")
             while True:

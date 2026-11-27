@@ -35,6 +35,20 @@ class IntervalSet:
         """[start, end) 是否已被某个区间完整覆盖。"""
         return any(s <= start and e >= end for s, e in self._iv)
 
+    def contiguous_end(self, start: int, limit: int) -> int:
+        """从 start 起的连续覆盖终点（不超过 limit）；start 未被覆盖则返回 start。
+
+        区间已合并且有序，因此覆盖 start 的区间至多一个。
+        """
+        if start >= limit:
+            return start
+        for s, e in self._iv:
+            if s <= start < e:
+                return min(e, limit)
+            if s > start:
+                break
+        return start
+
     def complement(self, limit: int) -> list[tuple[int, int]]:
         """[0, limit) 内尚未覆盖的区间列表（升序）。"""
         gaps: list[tuple[int, int]] = []

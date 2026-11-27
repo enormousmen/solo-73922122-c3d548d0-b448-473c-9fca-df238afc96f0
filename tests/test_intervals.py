@@ -59,6 +59,21 @@ def test_complement():
     assert s2.complement(100) == [(0, 90)]
 
 
+def test_contiguous_end():
+    s = IntervalSet()
+    assert s.contiguous_end(0, 100) == 0          # 空集
+    s.add(0, 30)
+    s.add(50, 80)
+    assert s.contiguous_end(0, 100) == 30         # 到缺口为止
+    assert s.contiguous_end(10, 100) == 30
+    assert s.contiguous_end(30, 100) == 30        # 缺口处不前进
+    assert s.contiguous_end(50, 100) == 80
+    s.add(30, 50)
+    assert s.contiguous_end(0, 100) == 80         # 缺口补齐后继续
+    assert s.contiguous_end(0, 60) == 60          # limit 截断
+    assert s.contiguous_end(100, 100) == 100
+
+
 if __name__ == "__main__":
     for name, fn in sorted(list(globals().items())):
         if name.startswith("test_"):

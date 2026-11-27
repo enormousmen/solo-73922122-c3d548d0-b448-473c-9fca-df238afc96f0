@@ -3,6 +3,8 @@ name: tile-transfer
 # 三进程拓扑：api --UDP--> relay --UDP--> receiver
 # relay 默认配置：转发 3 个数据包后把上限从 1200 降到 600 字节（模拟隧道降档），
 # 并丢弃 seq=9 的一份确认（演示重传与重叠去重）。
+# 发送端每段之间停顿 0.15s（SEND_PACING_SEC），使"整块传完前读到首段"
+# 和"中途失败"在 8 KiB 演示中肉眼可观察；生产可去掉该变量。
 
 services:
   receiver:
@@ -10,6 +12,7 @@ services:
     command: ["uvicorn", "app.receiver_main:app", "--host", "0.0.0.0", "--port", "9001"]
     environment:
       UDP_PORT: "9000"
+      DOWNLOAD_BUFFER_BYTES: "8192"    # 每个流式下载连接的待发缓冲上限
     networks: [tilenet]
 
   relay:
@@ -25,7 +28,7 @@ services:
       RELAY_DROP_ACK_SEQ: "9"          # 丢弃 seq=9 的一份确认（<0 关闭）
       RELAY_STATS_PORT: "9100"
     ports:
-      - "9100:9100"                    # 中继统计
+      - "9100:9100"                    # 中继统计 / 运行时调上限
     depends_on:
       - receiver
     networks: [tilenet]
@@ -38,6 +41,9 @@ services:
       RELAY_PORT: "9999"
       RECEIVER_URL: http://receiver:9001
       SEND_TIMEOUT_SEC: "0.5"
+      SEND_PACING_SEC: "0.15"          # 段间停顿，便于观察流式首段/中途失败
+      DOWNLOAD_QUEUE_BYTES: "16384"    # 每个流式下载连接的待发队列上限
+      STREAM_IDLE_TIMEOUT_SEC: "15"    # 无进展多久判定下载不可完成
     ports:
       - "8000:8000"                    # 图块传输 API
     depends_on:
